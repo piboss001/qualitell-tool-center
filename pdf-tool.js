@@ -376,13 +376,17 @@ import { getDocument, GlobalWorkerOptions } from "./vendor/pdfjs/pdf.mjs";
 
   function pdfSettings() {
     const value = $("pdf-target").value;
-    const number = Number(value);
-    if (value && (!(number > 0) || number > 500)) throw new Error("目标大小应为 0.1–500 MB");
+    const noCompression = value === "none";
+    const number = noCompression ? 0 : Number(value);
+    if (!noCompression && (!(number > 0) || ![1, 5, 10].includes(number))) {
+      throw new Error("请选择 1 MB、5 MB、10 MB 或不压缩");
+    }
     return {
       mode: $("pdf-mode").value,
       dpi: Number($("pdf-dpi").value),
       quality: Number($("pdf-quality").value) / 100,
-      target: value ? number * 1048576 : 0
+      target: noCompression ? 0 : number * 1048576,
+      noCompression
     };
   }
 
@@ -438,6 +442,13 @@ import { getDocument, GlobalWorkerOptions } from "./vendor/pdfjs/pdf.mjs";
     const sourcePdf = selectedPdf;
     try {
       const inputBytes = new Uint8Array(await sourcePdf.arrayBuffer());
+      if (settings.noCompression) {
+        showProgress("保留原始 PDF", 1, 1, "已选择不压缩，不会重新编码或改变文件内容");
+        setOutput(new Blob([inputBytes], { type: "application/pdf" }),
+          $("pdf-name").value + "-原文件",
+          "已选择不压缩，原样保留上传的 PDF。", inputBytes.length);
+        return;
+      }
       let smallest;
       if (settings.mode === "lossless") {
         showProgress("尝试无损优化 PDF", 0, 1, "正在保留文字和页面元素");
